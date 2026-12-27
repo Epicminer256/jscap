@@ -13,7 +13,7 @@ class mouseShortcuts{
 			document.body.requestPointerLock()
 		}
 	}
-	doubleClick(){
+	toggleFullscreen(){
 		if (!document.fullscreenElement && !document.mozFullScreenElement && !document.webkitFullscreenElement) {
 			if (document.documentElement.requestFullscreen) {
 				document.documentElement.requestFullscreen();
@@ -23,10 +23,14 @@ class mouseShortcuts{
 				document.documentElement.webkitRequestFullscreen(Element.ALLOW_KEYBOARD_INPUT);
 			}
 		} else {
-			if (document.cancelFullScreen) {
+			if (document.exitFullscreen) {
+				document.exitFullscreen();
+			} else if (document.cancelFullScreen) {
 				document.cancelFullScreen();
 			} else if (document.mozCancelFullScreen) {
 				document.mozCancelFullScreen();
+			} else if (document.webkitExitFullscreen) {
+				document.webkitExitFullscreen();
 			} else if (document.webkitCancelFullScreen) {
 				document.webkitCancelFullScreen();
 			}
@@ -34,7 +38,7 @@ class mouseShortcuts{
 	}
 	handleClickCount(){
 		if(this.clicks==1) this.singleClick();
-		if(this.clicks==2) this.doubleClick();
+		if(this.clicks==2) this.toggleFullscreen();
 		this.clicks = 0;
 	}
 	clicked(e){
