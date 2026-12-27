@@ -185,8 +185,8 @@ s : Set FPS`
 		alert(helpstring)
 	}
 	onkey(e){ 
-		if(e.key == "f"){
-			document.body.requestFullscreen();
+		if(e.key == "f" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey){
+			window.mShortcuts.toggleFullscreen();
 		}
 		if(e.key == "l"){
 			document.body.requestPointerLock();
