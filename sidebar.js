@@ -62,7 +62,7 @@ class capturecard2VideoSidebar{
 
 		if(this.cap2vid.video.requestPictureInPicture){
 			this.pipElement = document.createElement('button');
-			this.pipElement.onclick = this.cap2vid.video.requestPictureInPicture;
+			this.pipElement.onclick = this.togglePictureInPicture.bind(this);
 			this.pipElement.textContent = "Picture in Picture (p)"
 			this.videobottomother.appendChild(this.pipElement);
 		}
@@ -85,6 +85,21 @@ class capturecard2VideoSidebar{
 		ms.cap2vid.videoProperties.deviceId.audio = element.srcElement.getAttribute('audioDevice')
 		}
 		ms.cap2vid.changeDevice()
+	}
+
+	async togglePictureInPicture(){
+		const video = this.cap2vid.video;
+		if(!video.requestPictureInPicture) return;
+
+		try {
+			if(document.pictureInPictureElement === video){
+				await document.exitPictureInPicture();
+			}else{
+				await video.requestPictureInPicture();
+			}
+		} catch(error) {
+			console.error("Could not toggle Picture in Picture", error);
+		}
 	}
 
 	toggleMute(){
@@ -174,7 +189,7 @@ m : Mutes and unmutes
 c : Changes device`
 		if(this.cap2vid.video.requestPictureInPicture){
 			helpstring+=`
-p : Request Picture in Picture`
+p : Toggle Picture in Picture`
 		}
 		helpstring+=`
 -- Other
@@ -201,9 +216,8 @@ s : Set FPS`
 		if(e.key == "s"){
 			this.cap2vid.videoProperties.fps = prompt("What FPS do you want to set?", this.cap2vid.videoProperties.fps);
 		}
-		if(e.key == "p"){
-			console.log("PiP is not a avaliable function on firefox, so yeah.")
-		this.cap2vid.video.requestPictureInPicture();
+		if(e.key == "p" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey){
+			this.togglePictureInPicture();
 		}
 		if(e.key == "?" || e.key == "/"){
 			this.openHelp();
