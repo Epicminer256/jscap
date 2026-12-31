@@ -76,15 +76,11 @@ class capturecard2VideoSidebar{
 
 	}
 
-	changeDeviceHandler(element,ms){
-		// ms is essentually self, THANKS JAVASCRIPT
-		if(element.srcElement.getAttribute('videoDevice') == null){}else{
-		ms.cap2vid.videoProperties.deviceId.video = element.srcElement.getAttribute('videoDevice')
-		}
-		if(element.srcElement.getAttribute('audioDevice') == null){}else{
-		ms.cap2vid.videoProperties.deviceId.audio = element.srcElement.getAttribute('audioDevice')
-		}
-		ms.cap2vid.changeDevice()
+	selectDevice(device){
+		const selected = this.cap2vid.videoProperties.deviceId;
+		if("video" in device) selected.video = device.video;
+		if("audio" in device) selected.audio = device.audio;
+		this.cap2vid.changeDevice();
 	}
 
 	toggleMute(){
@@ -96,73 +92,52 @@ class capturecard2VideoSidebar{
 		}
 	}
 
-	refreshDevices(){
-		this.cap2vid.mediaDevices.enumerateDevices().then((mediaDevices) => {
-			this.devices.innerHTML = `
-			`;
-			let d = {}
-			mediaDevices.forEach(mediaDevice => {
-				let label = "";
-				if(mediaDevice.label == ""){
-					label = "Null/Default"
-				}else{
-					label = mediaDevice.label
-				}
-				if(mediaDevice.kind == 'videoinput') {
-					if(typeof this.devices[mediaDevice.groupId] == "undefined"){
-						d[mediaDevice.groupId] = {
-							"label": label
-						}
-					}
-					d[mediaDevice.groupId]["video"] = mediaDevice.deviceId
-				}
-				if(mediaDevice.kind == 'audioinput') {
-					if(typeof this.devices[mediaDevice.groupId] == "undefined"){
-						d[mediaDevice.groupId] = {
-							"label": label
-						}
-					}
-					d[mediaDevice.groupId]["audio"] = mediaDevice.deviceId
-				}
-			});
-			for(let e in d){
-				if(typeof d[e]["video"] == "string" || typeof d[e]["audio"] == "string"){
-					let a = document.createElement('button');
-					let iconhtml = ""
-					if(typeof d[e]["video"] == "string" && typeof d[e]["audio"] == "string"){
-						a.id = "vaButton";
-						iconhtml = iconhtml + `<i class="bi bi-collection-play-fill"></i>`
-						a.setAttribute('videoDevice', d[e]["video"])
-						if(d[e]['video'] == this.cap2vid.videoProperties.deviceId.video && d[e]['audio'] == this.cap2vid.videoProperties.deviceId.audio){
-							iconhtml = '<i class="bi bi-camera-video-fill"></i>';
-						}
-						a.setAttribute('audioDevice', d[e]["audio"])
-					}else{
-						if(typeof d[e]["video"] == "string"){
-							a.id = "videoButton";
-							iconhtml = iconhtml + `<i class="bi bi-camera-video"></i>`
-							a.setAttribute('videoDevice', d[e]["video"])
-							if(d[e]['video'] == this.cap2vid.videoProperties.deviceId.video){
-								iconhtml = '<i class="bi bi-camera-video-fill"></i>';
-							}
-						}
-						if(typeof d[e]["audio"] == "string"){
-							a.id = "audioButton";
-							iconhtml = iconhtml + `<i class="bi bi-speaker"></i>`
-							a.setAttribute('audioDevice', d[e]["audio"])
-							if(d[e]['audio'] == this.cap2vid.videoProperties.deviceId.audio){
-								iconhtml = '<i class="bi bi-speaker-fill"></i>';
-							}
-						}
-						a.innerHTML = iconhtml + d[e]["label"];
-						a.onclick = (e) => {
-							this.changeDeviceHandler(e, this)
-						}
-						this.devices.appendChild(a);
-					}
-				}
+	async getInputDevices(){
+		const devices = [];
+		for(const input of await this.cap2vid.mediaDevices.enumerateDevices()){
+			if(input.kind !== "videoinput" && input.kind !== "audioinput") continue;
+			const type = input.kind === "videoinput" ? "video" : "audio";
+
+			// Pair a card's video and audio only when they share a known group.
+			let device = input.groupId && devices.find(item =>
+				item.groupId === input.groupId && !(type in item)
+			);
+			if(!device){
+				device = {groupId: input.groupId, label: "Null/Default"};
+				devices.push(device);
 			}
-		});
+			if(input.label && (type === "video" || device.label === "Null/Default")){
+				device.label = input.label;
+			}
+			device[type] = input.deviceId;
+		}
+		return devices;
+	}
+
+	async refreshDevices(){
+		// Keep the last list on a failed poll. An explicit C press reports the error.
+		const devices = await this.getInputDevices().catch(() => null);
+		if(!devices) return;
+		this.devices.textContent = "";
+		const selected = this.cap2vid.videoProperties.deviceId;
+		for(const device of devices){
+			const button = document.createElement("button");
+			const icon = document.createElement("i");
+			if("video" in device && "audio" in device){
+				button.id = "vaButton";
+				icon.className = device.video === selected.video && device.audio === selected.audio
+					? "bi bi-camera-video-fill" : "bi bi-collection-play-fill";
+			}else if("video" in device){
+				button.id = "videoButton";
+				icon.className = device.video === selected.video ? "bi bi-camera-video-fill" : "bi bi-camera-video";
+			}else{
+				button.id = "audioButton";
+				icon.className = device.audio === selected.audio ? "bi bi-speaker-fill" : "bi bi-speaker";
+			}
+			button.append(icon, device.label);
+			button.onclick = () => this.selectDevice(device);
+			this.devices.appendChild(button);
+		}
 	}
 	// This is a programming warcrime
 	openHelp(){
@@ -191,7 +166,6 @@ s : Set FPS`
 		if(e.key == "l"){
 			document.body.requestPointerLock();
 		}
-		// add changing devices later
 		if(e.key == "w"){
 			this.cap2vid.videoProperties.width = prompt("What width do you want to set?", this.cap2vid.videoProperties.width);
 		}
@@ -211,55 +185,21 @@ s : Set FPS`
 		if(e.key == "m"){
 			this.toggleMute();
 		}
-		if(e.key == "c"){
-			this.refreshDevices()
-			let arr = []
-			let d = {}
-			let finalstring = ""
-
-			this.cap2vid.mediaDevices.enumerateDevices().then((mediaDevices) => {
-				let d = {}
-				mediaDevices.forEach(mediaDevice => {
-					let label = "";
-					if(mediaDevice.label == ""){
-						label = "Null/Default"
-					}else{
-						label = mediaDevice.label
-					}
-					if(mediaDevice.kind == 'videoinput') {
-						if(typeof this.devices[mediaDevice.groupId] == "undefined"){
-							d[mediaDevice.groupId] = {
-								"label": label
-							}
-						}
-						d[mediaDevice.groupId]["video"] = mediaDevice.deviceId
-					}
-					if(mediaDevice.kind == 'audioinput') {
-						if(typeof this.devices[mediaDevice.groupId] == "undefined"){
-							d[mediaDevice.groupId] = {
-								"label": label
-							}
-						}
-						d[mediaDevice.groupId]["audio"] = mediaDevice.deviceId
-					}
-				});
-				if(arr.length == 0){
-					alert("No devices found!")
-					return
+		if(e.key === "c" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey){
+			this.getInputDevices().then(devices => {
+				if(!devices.length){
+					alert("No devices found!");
+					return;
 				}
-				for(let devi in arr){
-					finalstring += devi+": "+arr[devi].label+"\n";
-				}
-				let a = arr[prompt("What device do you want to use?\n"+finalstring)]
-				console.log(a)
-				if(typeof a['video'] == 'string'){
-					videoDeviceID = a['video']
-				}
-				if(typeof a['audio'] == 'string'){
-					audioDeviceID = a['audio']
-				}
-				this.cap2vid.changeDevice()
-			});
+				const list = devices.map((device, index) => {
+					const type = ["video", "audio"].filter(key => key in device).join(" + ");
+					return index + ": " + device.label + " (" + type + ")";
+				}).join("\n");
+				const answer = prompt("What device do you want to use?\n" + list);
+				if(answer === null || !/^\d+$/.test(answer.trim())) return;
+				const device = devices[Number(answer)];
+				if(device) this.selectDevice(device);
+			}, error => alert("Could not list devices: " + error.message));
 		}
 	}
 }
